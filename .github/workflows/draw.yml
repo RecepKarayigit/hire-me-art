@@ -18,20 +18,34 @@ concurrency: redraw
 jobs:
   draw:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Redraw if due
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RECOUNT_TOKEN: ${{ secrets.RECOUNT_TOKEN }}
           FORCE: ${{ inputs.force }}
         run: |
           git config user.name "Recep Karayigit"
           git config user.email "54959566+RecepKarayigit@users.noreply.github.com"
-          before=$(git rev-parse HEAD)
-          python3 draw.py apply
-          if [ "$(git rev-parse HEAD)" != "$before" ]; then
-            git push --force-with-lease origin HEAD:main
+          plan=$(python3 draw.py plan)
+          echo "$plan"
+          if grep -q "not due" <<< "$plan"; then exit 0; fi
+
+          # GitHub keeps counting force-pushed-away commits until the default branch changes,
+          # and changing it needs a token with Administration access to this repository.
+          if ! GH_TOKEN=$RECOUNT_TOKEN gh api "repos/$GITHUB_REPOSITORY" --jq .permissions.admin | grep -qx true; then
+            echo "::error::RECOUNT_TOKEN is missing or expired, so the old drawing was left as it is."
+            exit 1
           fi
+
+          python3 draw.py apply
+          git push --force-with-lease origin HEAD:main
+          git push --force origin HEAD:recount
+          export GH_TOKEN=$RECOUNT_TOKEN
+          trap 'gh api -X PATCH "repos/$GITHUB_REPOSITORY" -f default_branch=main --jq .default_branch' EXIT
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY" -f default_branch=recount --jq .default_branch
+          sleep 240
