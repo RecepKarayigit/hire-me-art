@@ -1,0 +1,37 @@
+name: Redraw
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Redraw even if it is not due
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: redraw
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Redraw if due
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          git config user.name "Recep Karayigit"
+          git config user.email "54959566+RecepKarayigit@users.noreply.github.com"
+          before=$(git rev-parse HEAD)
+          python3 draw.py apply
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then
+            git push --force-with-lease origin HEAD:main
+          fi

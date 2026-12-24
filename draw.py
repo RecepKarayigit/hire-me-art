@@ -132,7 +132,7 @@ def main(action):
     first = choose(real, today)
     days = text_days(first, today)
     cut = bool(old) and min(old) < day(grid_start(today), 1, 0)
-    due = not old or cut or (today - when).days >= REDRAW_AFTER_DAYS or set(old.values()) != {PER_DAY}
+    due = os.environ.get("FORCE") == "true" or not old or cut or (today - when).days >= REDRAW_AFTER_DAYS or set(old.values()) != {PER_DAY}
     print(f"{TEXT}: {days[0]} .. {days[-1]}, {len(days)} days x {PER_DAY} = {len(days) * PER_DAY} commits,"
           f" {'due' if due else 'not due'}")
     if action == "apply" and due:
